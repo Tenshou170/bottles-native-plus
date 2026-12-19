@@ -77,6 +77,60 @@ def test_load_preserves_custom_inherited_environment(limit_environment, inherite
     assert loaded.Inherited_Environment_Variables == inherited
 
 
+def test_load_sanitizes_external_program_path_fields():
+    result = BottleConfig._fill_with(
+        {
+            "External_Programs": {
+                "game": {
+                    "path": "  /games/game.exe  ",
+                    "path_override": "'/games/game.exe'",
+                    "windows_path": "D:\\Games\\game.exe",
+                    "path_mode": 99,
+                }
+            }
+        }
+    )
+
+    assert result.ok
+    program = result.data.External_Programs["game"]
+    assert program["path"] == "/games/game.exe"
+    assert program["path_override"] is None
+    assert "windows_path" not in program
+    assert program["path_mode"] == 0
+
+
+def test_load_migrates_legacy_winebridge_and_discards_stale_keys():
+    result = BottleConfig._fill_with(
+        {
+            "Winebridge": True,
+            "Parameters": {
+                "show_component_updates": True,
+                "fsr_level": 4,
+            },
+        }
+    )
+
+    assert result.ok
+    assert result.data.Parameters.winebridge is True
+    assert result.data.Parameters.fsr_sharpening_strength == 4
+    assert not hasattr(result.data, "Winebridge")
+    assert "show_component_updates" not in result.data.Parameters
+
+
+def test_load_preserves_current_fsr_level_over_legacy_value():
+    result = BottleConfig._fill_with(
+        {
+            "Parameters": {
+                "fsr_sharpening_strength": 7,
+                "fsr_level": 4,
+            }
+        }
+    )
+
+    assert result.ok
+    assert result.data.Parameters.fsr_sharpening_strength == 7
+
+
 def test_load_discards_legacy_component_update_preference():
     result = BottleConfig._fill_with({"Parameters": {"show_component_updates": False}})
 

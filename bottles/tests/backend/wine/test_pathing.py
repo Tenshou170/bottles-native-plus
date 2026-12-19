@@ -91,6 +91,30 @@ def test_force_unix_without_a_drive_mapping_fails(tmp_path):
         ProgramPathResolver.resolve_path(config, r"C:\Games\Game.exe", PathMode.UNIX)
 
 
+def test_windows_path_override_resolves_external_d_drive(tmp_path):
+    bottle = tmp_path / "bottle"
+    pfx = bottle / "pfx"
+    external = tmp_path / "extra"
+    (pfx / "dosdevices").mkdir(parents=True)
+    (pfx / "drive_c").mkdir()
+    external.mkdir()
+    os.symlink(pfx / "drive_c", pfx / "dosdevices/c:")
+    os.symlink(external, pfx / "dosdevices/d:")
+    config = BottleConfig(
+        Name="Test",
+        Path=str(bottle),
+        Custom_Path=str(bottle),
+        Runner="DW-Proton Latest",
+    )
+
+    resolved = WinePath(config).to_unix(
+        r"D:\Example Game\launcher.exe",
+        native=True,
+    )
+
+    assert resolved == str(pfx / "dosdevices/d:/Example Game/launcher.exe")
+
+
 def test_path_override_wins_over_the_stored_path(tmp_path):
     bottle, config = _make_bottle(tmp_path)
     program = {
