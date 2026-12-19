@@ -20,6 +20,9 @@ import locale
 import sys
 from os import environ, listdir, path
 
+# Avoid repeated Vulkan swapchain warnings unless a renderer is explicitly selected.
+environ.setdefault("GSK_RENDERER", "ngl")
+
 import gi
 
 from bottles.backend.globals import Paths

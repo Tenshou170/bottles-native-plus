@@ -229,3 +229,33 @@ levelbar.intel-score block.filled {
   border-radius: 6px 6px 0 0;
   background: @accent_bg_color;
 }
+
+@media (prefers-color-scheme: dark) {
+  .grade-Platinum {
+    background-color: #d8d8d8;
+    color: #000000;
+  }
+
+  .grade-Gold {
+    background-color: #8d7637;
+    color: #f2edde;
+  }
+
+  .grade-Silver {
+    background-color: #6b6b6b;
+    color: #e8e8e8;
+  }
+
+  .grade-Bronze {
+    background-color: #5a3f1a;
+    color: #dbbfa3;
+  }
+
+  .donate {
+    color: #d65790;
+  }
+
+  .donate.supporter {
+    background-color: alpha(#d65790, 0.18);
+  }
+}
