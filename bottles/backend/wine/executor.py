@@ -332,6 +332,7 @@ class WineExecutor:
             program_winebridge=program.get("winebridge"),
             program_hide_console=program.get("hide_console") is True,
             sandbox_override=sandbox_override,
+            path_mode=resolved_path.mode,
         )
         if executor.use_winebridge and (
             arguments or environment or parameter_overrides or direct_wine_override
@@ -498,35 +499,53 @@ class WineExecutor:
             os.path.basename(self._raw_exec_path) if self._raw_exec_path else "unknown"
         )
         program_path = self._raw_exec_path or self.exec_path
+        fonts_stamp_update: tuple[str, str] | None = None
 
-        try:
-            fonts_dir = os.path.join(
-                str(ManagerUtils.get_wine_prefix_path(self.config)),
-                "drive_c",
-                "windows",
-                "Fonts",
+        if not (
+            self.config.Parameters.use_umu
+            and ManagerUtils.is_proton_bottle(self.config)
+        ):
+            try:
+                fonts_dir = os.path.join(
+                    str(ManagerUtils.get_wine_prefix_path(self.config)),
+                    "drive_c",
+                    "windows",
+                    "Fonts",
+                )
+                stamp_file = os.path.join(
+                    ManagerUtils.get_bottle_path(self.config), ".fonts_stamp"
+                )
+                if os.path.exists(fonts_dir):
+                    fonts_mtime = os.path.getmtime(fonts_dir)
+                    stamp_mtime = 0.0
+                    if os.path.exists(stamp_file):
+                        with open(stamp_file, "r") as f:
+                            stamp_mtime = float(f.read().strip() or 0)
+
+                    if fonts_mtime > stamp_mtime:
+                        logging.info(
+                            "Fonts directory modified manually, running wineboot to update fonts registry."
+                        )
+                        from bottles.backend.wine.wineboot import WineBoot
+
+                        if WineBoot(self.config).update().ok:
+                            fonts_stamp_update = (fonts_dir, stamp_file)
+            except Exception as e:
+                logging.debug(f"Failed to check and update fonts: {e}")
+        else:
+            logging.debug(
+                "Skipping Bottles font refresh for a UMU-managed Proton prefix."
             )
-            stamp_file = os.path.join(
-                ManagerUtils.get_bottle_path(self.config), ".fonts_stamp"
-            )
-            if os.path.exists(fonts_dir):
-                fonts_mtime = os.path.getmtime(fonts_dir)
-                stamp_mtime = 0.0
-                if os.path.exists(stamp_file):
-                    with open(stamp_file, "r") as f:
-                        stamp_mtime = float(f.read().strip() or 0)
 
-                if fonts_mtime > stamp_mtime:
-                    logging.info(
-                        "Fonts directory modified manually, running wineboot to update fonts registry."
-                    )
-                    from bottles.backend.wine.wineboot import WineBoot
-
-                    if WineBoot(self.config).update().ok:
-                        with open(stamp_file, "w") as f:
-                            f.write(str(os.path.getmtime(fonts_dir)))
-        except Exception as e:
-            logging.debug(f"Failed to check and update fonts: {e}")
+        def update_fonts_stamp():
+            if fonts_stamp_update is None:
+                return
+            fonts_dir, stamp_file = fonts_stamp_update
+            try:
+                with open(stamp_file, "w") as f:
+                    f.write(str(os.path.getmtime(fonts_dir)))
+            except OSError as error:
+                logging.warning(f"Failed to update fonts refresh marker: {error}")
 
         try:
             SignalManager.send(
@@ -561,6 +580,7 @@ class WineExecutor:
                         status=False, data={"message": "Unknown executable type."}
                     )
         except Exception as e:
+            update_fonts_stamp()
             try:
                 SignalManager.send(
                     Signals.ProgramFinished,
@@ -576,6 +596,8 @@ class WineExecutor:
             except Exception:
                 pass
             raise e
+
+        update_fonts_stamp()
 
         # Finalize session
         try:

@@ -259,6 +259,21 @@ export PATH="$CLEAN_PATH"
 
 HOST_XDG_OPEN="$(find_host_xdg_open)"
 
+# UMU's --container-nsenter mode owns the host namespace boundary. Prefer a
+# host-native detached opener before portal/systemd strategies, which can see
+# neither the session bus nor desktop tools from inside the command launcher.
+if [ "${UMU_CONTAINER_NSENTER:-0}" = "1" ] && [ -n "$TARGET_URI" ]; then
+    if [ -n "$HOST_XDG_OPEN" ]; then
+        if command -v setsid >/dev/null 2>&1; then
+            eval "setsid \"$HOST_XDG_OPEN\" $QUOTED_ARGS" </dev/null >/dev/null 2>&1 &
+        else
+            eval "\"$HOST_XDG_OPEN\" $QUOTED_ARGS" </dev/null >/dev/null 2>&1 &
+        fi
+        log_handoff umu-native success ""
+        exit 0
+    fi
+fi
+
 # Openers are routed to xdg-open; anything else (brave, firefox, ...) is a
 # browser invoked by name: prefer the real host binary, and fall back to
 # xdg-open (MIME default) when that browser is not installed on the host.

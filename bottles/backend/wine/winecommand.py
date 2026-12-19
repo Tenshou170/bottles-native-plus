@@ -835,7 +835,7 @@ class WineCommand:
             else:
                 command = f"{runner} {command}"
 
-        if params.use_steam_runtime:
+        if params.use_steam_runtime and not getattr(self, "umu_proton_path", None):
             _rs = RuntimeManager.get_runtimes("steam")
             _picked = {}
 
@@ -878,13 +878,22 @@ class WineCommand:
                 )
 
         if not self.minimal:
-            if gamemode_available and params.gamemode:
+            if (
+                gamemode_available
+                and params.gamemode
+                and not getattr(self, "umu_proton_path", None)
+            ):
                 if not return_steam_cmd:
                     command = f"{gamemode_available} {command}"
                 else:
                     command = f"gamemode {command}"
 
-            if mangohud_available and params.mangohud and not self.gamescope_activated:
+            if (
+                mangohud_available
+                and params.mangohud
+                and not self.gamescope_activated
+                and not getattr(self, "umu_proton_path", None)
+            ):
                 if not return_steam_cmd:
                     command = f"{mangohud_available} {command}"
                 else:

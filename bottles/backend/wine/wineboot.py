@@ -1,6 +1,3 @@
-import os
-import signal
-
 from bottles.backend.logger import Logger
 from bottles.backend.utils.manager import ManagerUtils
 from bottles.backend.wine.winecommand import WineCommand
@@ -119,16 +116,3 @@ class WineBoot(WineProgram):
             self.__terminate_sandbox()
         else:
             WineServer(self.config).force_kill()
-        try:
-            for pid in os.listdir("/proc"):
-                if pid.isdigit():
-                    try:
-                        with open(f"/proc/{pid}/environ", "r") as env_file:
-                            env_vars = env_file.read()
-                            if f"BOTTLE={self.config.Path}" in env_vars:
-                                os.kill(int(pid), signal.SIGTERM)
-                                logging.info(f"Killed process with PID {pid}.")
-                    except (FileNotFoundError, ProcessLookupError):
-                        continue
-        except Exception as e:
-            logging.error(f"Error stopping processes: {e}")
