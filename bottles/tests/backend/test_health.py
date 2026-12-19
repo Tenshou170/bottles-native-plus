@@ -1,4 +1,5 @@
 import subprocess
+from unittest.mock import mock_open
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -6,6 +7,7 @@ import pytest
 
 from bottles.backend import health as health_module
 from bottles.backend.health import HealthChecker
+from bottles.backend.utils.file import FileUtils
 
 
 def test_health_results_report_vulkan_support():
@@ -41,6 +43,23 @@ def test_check_tools_detects_7zip_variants(monkeypatch):
 
     HealthChecker.check_tools(checker)
     assert checker.p7zip is True
+
+
+def test_ram_data_uses_current_human_size_formatter(monkeypatch):
+    checker = object.__new__(HealthChecker)
+    checker.file_utils = FileUtils()
+    checker.ram = {}
+    monkeypatch.setattr(
+        "builtins.open",
+        mock_open(read_data="MemTotal: 1048576 kB\nMemAvailable: 524288 kB\n"),
+    )
+
+    checker.get_ram_data()
+
+    assert checker.ram == {
+        "MemTotal": "1.0GiB",
+        "MemAvailable": "512.0MiB",
+    }
 
 
 def test_check_tools_imports_patoolib(monkeypatch):
