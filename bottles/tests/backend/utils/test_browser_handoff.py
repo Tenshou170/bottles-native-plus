@@ -474,6 +474,37 @@ def test_runtime_callback_uri_uses_the_host_desktop_handler(helpers_dir, tmp_pat
     assert probe_out.read_text().splitlines() == [callback]
 
 
+def test_umu_native_fallback_opens_through_host_xdg_open(helpers_dir, tmp_path):
+    handoff.ensure_browser_helpers()
+    fake_bin = tmp_path / "fakebin"
+    fake_bin.mkdir()
+    probe = fake_bin / "xdg-open"
+    probe.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$PROBE_OUT"\n')
+    probe.chmod(probe.stat().st_mode | stat.S_IEXEC)
+    env = {
+        "PATH": f"{fake_bin}:{helpers_dir}",
+        "HOME": str(tmp_path / "home"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "XDG_RUNTIME_DIR": str(tmp_path / "runtime-empty"),
+        "UMU_CONTAINER_NSENTER": "1",
+        "PROBE_OUT": str(tmp_path / "probe.txt"),
+    }
+
+    proc = subprocess.run(
+        [str(helpers_dir / "xdg-open"), "https://example.com/page"],
+        env=env,
+        capture_output=True,
+        timeout=20,
+    )
+
+    probe_out = tmp_path / "probe.txt"
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not probe_out.exists():
+        time.sleep(0.05)
+    assert proc.returncode == 0
+    assert probe_out.read_text().splitlines() == ["https://example.com/page"]
+
+
 def test_runtime_unsets_host_bridge_markers_before_launch(helpers_dir, tmp_path):
     handoff.ensure_browser_helpers()
     fake_bin = tmp_path / "fakebin"
