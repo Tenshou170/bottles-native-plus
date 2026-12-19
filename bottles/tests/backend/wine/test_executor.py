@@ -126,6 +126,9 @@ def test_changed_fonts_refresh_before_launch(monkeypatch, tmp_path, refresh_ok):
 
     def launch():
         events.append("launch")
+        if refresh_ok:
+            refreshed_time = fonts.stat().st_mtime + 1
+            os.utime(fonts, (refreshed_time, refreshed_time))
         return Result(True)
 
     executor._WineExecutor__launch_with_bridge = launch
@@ -141,6 +144,41 @@ def test_changed_fonts_refresh_before_launch(monkeypatch, tmp_path, refresh_ok):
 
     assert executor.run().ok
     assert len(commands) == (1 if refresh_ok else 2)
+
+
+def test_umu_proton_launch_skips_bottles_font_refresh(monkeypatch, tmp_path):
+    fonts = tmp_path / "pfx/drive_c/windows/Fonts"
+    fonts.mkdir(parents=True)
+    config = BottleConfig(Name="TestBottle", Runner="DW-Proton Latest")
+    config.Parameters.use_umu = True
+    executor = WineExecutor.__new__(WineExecutor)
+    executor.config = config
+    executor._raw_exec_path = r"D:\Example Game\launcher.exe"
+    executor.exec_path = shlex.quote(executor._raw_exec_path)
+    executor.exec_type = "exe"
+
+    def fail_if_called(*_args, **_kwargs):
+        raise AssertionError("UMU Proton launch should not run Bottles wineboot")
+
+    monkeypatch.setattr(ManagerUtils, "is_proton_bottle", lambda _config: True)
+    monkeypatch.setattr(
+        ManagerUtils, "get_wine_prefix_path", lambda _config: tmp_path / "pfx"
+    )
+    monkeypatch.setattr(ManagerUtils, "get_bottle_path", lambda _config: str(tmp_path))
+    monkeypatch.setattr(
+        "bottles.backend.wine.executor.SignalManager.send", lambda *_args: None
+    )
+    monkeypatch.setattr(
+        WineExecutor,
+        "_WineExecutor__launch_with_bridge",
+        lambda _self: Result(True),
+    )
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineboot.WineBoot.update",
+        fail_if_called,
+    )
+
+    assert executor.run().ok
 
 
 def test_build_placeholder_map_uses_program_values():
@@ -191,6 +229,45 @@ def test_openxr_preferences_preserve_runtime_override(tmp_path):
     apply_openxr_preferences(env, "soda-11.0-7", str(runner), str(bottle))
 
     assert env.get()["envs"]["SODA_OPENXR_RUNTIME"] == "steam"
+
+
+def test_umu_command_skips_steam_and_host_wrapper_layers(monkeypatch, tmp_path):
+    runtime_path = tmp_path / "SteamLinuxRuntime_4"
+    runtime_path.mkdir()
+    entry_point = runtime_path / "_v2-entry-point"
+    entry_point.touch()
+    config = BottleConfig(Name="Test", Runner="DW-Proton Latest")
+    config.Parameters.use_steam_runtime = True
+    config.Parameters.gamemode = True
+    config.Parameters.mangohud = True
+
+    monkeypatch.setattr(winecommand, "gamemode_available", "/usr/bin/gamemoderun")
+    monkeypatch.setattr(winecommand, "mangohud_available", "/usr/bin/mangohud")
+    monkeypatch.setattr(winecommand, "gamescope_available", False)
+    monkeypatch.setattr(
+        winecommand.RuntimeManager,
+        "get_runtimes",
+        lambda _category: {
+            "steamrt4": {"name": "steamrt4", "entry_point": str(entry_point)}
+        },
+    )
+
+    winecmd = WineCommand.__new__(WineCommand)
+    winecmd.config = config
+    winecmd.minimal = False
+    winecmd.arguments = ""
+    winecmd.runner = "/usr/bin/umu-run"
+    winecmd.runner_runtime = "steamrt4"
+    winecmd.proton_script = None
+    winecmd.umu_proton_path = "/runner/DW-Proton Latest"
+    winecmd.gamescope_activated = False
+
+    command = winecmd.get_cmd("/prefix/launcher.exe")
+
+    assert command == "/usr/bin/umu-run /prefix/launcher.exe"
+    assert "gamemoderun" not in command
+    assert "mangohud" not in command
+    assert str(entry_point) not in command
 
 
 @pytest.mark.parametrize(
@@ -336,6 +413,7 @@ def test_run_program_substitutes_placeholders(monkeypatch):
         program_winebridge=None,
         program_hide_console=False,
         sandbox_override=None,
+        path_mode=0,
     ):
         # mimic original __init__ contract enough for run() stub
         self.config = config
@@ -358,6 +436,7 @@ def test_run_program_substitutes_placeholders(monkeypatch):
             "program_dxvk": program_dxvk,
             "program_nvapi": program_nvapi,
             "program_hide_console": program_hide_console,
+            "path_mode": path_mode,
         }
 
     def fake_run(self):
@@ -390,6 +469,7 @@ def test_run_program_substitutes_placeholders(monkeypatch):
         "sync": "esync",
         "winebridge": True,
         "hide_console": True,
+        "path_mode": 1,
     }
 
     result = WineExecutor.run_program(config=config, program=program, terminal=False)
@@ -409,6 +489,7 @@ def test_run_program_substitutes_placeholders(monkeypatch):
     assert data["program_dxvk"] is False
     assert data["program_nvapi"] is True
     assert data["program_hide_console"] is True
+    assert data["path_mode"] == 1
     assert data["config"] is not config
     assert data["config"].Parameters.dxvk is True
     assert data["config"].Parameters.dxvk_nvapi is False

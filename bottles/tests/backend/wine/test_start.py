@@ -1,3 +1,5 @@
+import shlex
+
 from bottles.backend.models.config import BottleConfig
 from bottles.backend.models.result import Result
 from bottles.backend.wine.start import Start
@@ -205,6 +207,55 @@ def test_wine_program_forwards_sandbox_override(monkeypatch):
     assert result.status is True
     assert captured["sandbox_override"] == "off"
     assert captured["use_umu"] is False
+
+
+def test_proton_umu_launches_executable_directly(monkeypatch, tmp_path):
+    captured = {}
+    converted_paths = []
+    prefix = tmp_path / "prefix"
+    dosdevices = prefix / "pfx" / "dosdevices"
+    target = tmp_path / "extra"
+    target.mkdir()
+    dosdevices.mkdir(parents=True)
+    (target / "Example Game").mkdir()
+    executable = target / "Example Game" / "launcher.exe"
+    executable.touch()
+    (dosdevices / "d:").symlink_to(target)
+    mapped_executable = dosdevices / "d:" / "Example Game" / "launcher.exe"
+
+    def fake_launch(self, **kwargs):
+        captured.update(kwargs)
+        return Result(True)
+
+    def fake_to_unix(self, path, native=False, sandbox_override=None):
+        converted_paths.append(path)
+        return str(mapped_executable)
+
+    monkeypatch.setattr(Start, "launch", fake_launch)
+    monkeypatch.setattr(
+        "bottles.backend.wine.start.ManagerUtils.is_proton_bottle",
+        lambda _config: True,
+    )
+    monkeypatch.setattr(
+        "bottles.backend.wine.start.WinePath.to_unix",
+        fake_to_unix,
+    )
+    config = BottleConfig(
+        Name="TestBottle",
+        Path="TestBottlePath",
+        Environment="Custom",
+        Runner="DW-Proton Latest",
+    )
+    config.Parameters.use_umu = True
+
+    Start(config).run(
+        file=r"'D:\Example Game\launcher.exe'",
+        args="--safe-mode",
+        terminal=False,
+    )
+
+    assert converted_paths == [r"D:\Example Game\launcher.exe"]
+    assert captured["args"] == f"{shlex.quote(str(executable))} --safe-mode"
 
 
 def test_start_run_returns_the_launch_result(monkeypatch):

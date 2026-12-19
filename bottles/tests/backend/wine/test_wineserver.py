@@ -193,6 +193,36 @@ def test_wait_skips_a_deleted_prefix(monkeypatch, mocker, tmp_path):
     popen.assert_not_called()
 
 
+def test_force_kill_does_not_scan_or_kill_unrelated_wine_processes(
+    monkeypatch, tmp_path
+):
+    config = BottleConfig(Name="Test", Runner="proton-test")
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineserver.ManagerUtils.get_wine_prefix_path",
+        lambda _config: str(tmp_path / "pfx"),
+    )
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineserver.ManagerUtils.get_bottle_path",
+        lambda _config: str(tmp_path),
+    )
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineserver.ProcUtils.get_by_env",
+        lambda _identity: [],
+    )
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineserver.os.listdir",
+        lambda _path: pytest.fail("force kill must not scan global processes"),
+    )
+    server_signals = []
+    monkeypatch.setattr(
+        WineServer, "kill", lambda self, signal: server_signals.append(signal)
+    )
+
+    WineServer(config).force_kill()
+
+    assert server_signals == [9]
+
+
 def test_force_kill_matches_wineprefix_and_bottle(monkeypatch, tmp_path):
     bottle = tmp_path / "Bottle"
     prefix = bottle / "pfx"

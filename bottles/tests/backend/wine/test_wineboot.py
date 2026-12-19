@@ -171,6 +171,19 @@ def test_proton_helpers_skip_umu_when_launching_tools(monkeypatch, tmp_path):
     assert umu == str(proton_root)
 
 
+def test_native_stop_all_uses_force_kill(monkeypatch):
+    config = BottleConfig(Name="Test", Runner="proton-test")
+    calls = []
+    monkeypatch.setattr(
+        "bottles.backend.wine.wineboot.WineServer.force_kill",
+        lambda self: calls.append("force"),
+    )
+
+    WineBoot(config).nv_stop_all_processes()
+
+    assert calls == ["force"]
+
+
 def test_force_status_uses_native_process_kill(monkeypatch, tmp_path):
     config = BottleConfig(Name="Test", Runner="proton-test")
     boot = WineBoot(config)
