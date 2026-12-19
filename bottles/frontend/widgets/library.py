@@ -179,7 +179,6 @@ class LibraryEntry(Gtk.Box):
                     path = ThumbnailManager.get_path(self.config, entry["thumbnail"])
 
             if path is not None:
-                # Gtk.Picture.set_pixbuf deprecated in GTK 4.12
                 texture = Gdk.Texture.new_from_filename(path)
                 self.img_cover.set_paintable(texture)
                 self.img_cover.set_visible(True)

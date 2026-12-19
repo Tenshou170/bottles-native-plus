@@ -8,13 +8,6 @@ class UMUUtils:
         return shutil.which("umu-run")
 
     @staticmethod
-    def find_umu_run() -> str | None:
-        """
-        Backward compatibility for find_umu_run.
-        """
-        return UMUUtils.get_umu_run_path()
-
-    @staticmethod
     def is_umu_available() -> bool:
         return UMUUtils.get_umu_run_path() is not None
 
