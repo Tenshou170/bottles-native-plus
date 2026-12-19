@@ -214,7 +214,9 @@ class BottleView(Adw.Bin):
         self.btn_duplicate.connect("clicked", self.__duplicate)
         self.btn_move.connect("clicked", self.__move)
 
-        self.exec_winebridge.set_active(self.config.Winebridge)
+        self.exec_winebridge.set_active(
+            getattr(self.config.Parameters, "winebridge", False)
+        )
         self.populate_updates()
 
     def __change_page(self, _widget, page_name):

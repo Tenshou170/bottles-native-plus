@@ -1,4 +1,5 @@
 import contextlib
+import copy
 import inspect
 import logging
 import os
@@ -203,7 +204,6 @@ class BottleConfig(DictCompatMixIn):
     run_in_terminal: bool = False
     Show_Gaming_Settings: bool | None = None
     Language: str = "sys"  # "sys", "any valid language code"
-    Winebridge: bool = False
 
     # Section - Not Existed in Sample Config but used in code
     CompatData: str = ""
@@ -298,7 +298,7 @@ class BottleConfig(DictCompatMixIn):
     @classmethod
     def _fix(cls, data: dict) -> dict:
         """fix config data and return"""
-        data = data.copy()
+        data = copy.deepcopy(data)
 
         # ensure Parameters field
         if "Parameters" not in data:
@@ -328,11 +328,62 @@ class BottleConfig(DictCompatMixIn):
 
         # migrate old fsr_level key to fsr_sharpening_strength
         if "fsr_level" in data["Parameters"]:
-            data["Parameters"]["fsr_sharpening_strength"] = data["Parameters"].pop(
-                "fsr_level"
-            )
+            legacy_fsr_level = data["Parameters"].pop("fsr_level")
+            data["Parameters"].setdefault("fsr_sharpening_strength", legacy_fsr_level)
 
         data["Parameters"].pop("show_component_updates", None)
+        data["Parameters"].pop("fsr_level", None)
+
+        if "Winebridge" in data:
+            legacy_winebridge = data.pop("Winebridge")
+            if "winebridge" not in data["Parameters"]:
+                data["Parameters"]["winebridge"] = bool(legacy_winebridge)
+
+        external_programs = data.get("External_Programs")
+        if isinstance(external_programs, dict):
+            for program in external_programs.values():
+                if not isinstance(program, dict):
+                    continue
+
+                legacy_windows_path = program.pop("windows_path", None)
+                if not program.get("path_override") and isinstance(
+                    legacy_windows_path, str
+                ):
+                    program["path_override"] = legacy_windows_path.strip() or None
+
+                path = program.get("path")
+                path_override = program.get("path_override")
+                if isinstance(path, str):
+                    path = path.strip()
+                    if (
+                        len(path) >= 2
+                        and path[0] == path[-1]
+                        and path[0]
+                        in (
+                            '"',
+                            "'",
+                        )
+                    ):
+                        path = path[1:-1]
+                    program["path"] = path
+                if isinstance(path_override, str):
+                    path_override = path_override.strip()
+                    if (
+                        len(path_override) >= 2
+                        and path_override[0] == path_override[-1]
+                        and path_override[0] in ('"', "'")
+                    ):
+                        path_override = path_override[1:-1]
+                    if not path_override or path_override == path:
+                        program["path_override"] = None
+                    else:
+                        program["path_override"] = path_override
+                elif path_override is not None:
+                    program["path_override"] = None
+
+                path_mode = program.get("path_mode", 0)
+                if type(path_mode) is not int or path_mode not in (0, 1, 2):
+                    program["path_mode"] = 0
 
         # migrate typo fields
         if "DXVK_NVAPI" in data:

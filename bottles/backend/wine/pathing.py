@@ -88,7 +88,7 @@ class ProgramPathResolver:
         """Return the path the user wants to run, before any conversion."""
         if not isinstance(program, dict):
             return ""
-        for key in ("path_override", "path", "windows_path"):
+        for key in ("path_override", "path"):
             value = program.get(key)
             if isinstance(value, str) and value.strip():
                 return _strip_quotes(value)

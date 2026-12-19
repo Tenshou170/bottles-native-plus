@@ -18,6 +18,12 @@
 import re
 from gettext import gettext as _, ngettext
 
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+# ruff: noqa: E402
 from gi.repository import Adw, GLib, GObject, Gtk
 
 from bottles.backend.logger import Logger
@@ -43,7 +49,7 @@ logging = Logger()
 class LaunchOptionsDialog(Adw.Window):
     __gtype_name__ = "LaunchOptionsDialog"
     __gsignals__ = {
-        "options-saved": (GObject.SIGNAL_RUN_FIRST, None, (object,)),
+        "options-saved": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
     }
 
     # region Widgets
@@ -155,11 +161,7 @@ class LaunchOptionsDialog(Adw.Window):
         )
         self.combo_path_mode.set_selected(program.get("path_mode", 0))
 
-        executable = (
-            program.get("path_override")
-            or program.get("windows_path")
-            or program.get("path", "")
-        )
+        executable = program.get("path_override") or program.get("path", "")
         if executable not in ["", None]:
             self.entry_executable.set_text(executable)
             self.btn_executable_reset.set_visible(True)
@@ -343,9 +345,6 @@ class LaunchOptionsDialog(Adw.Window):
             self.program["path_override"] = None
         else:
             self.program["path_override"] = exec_path if exec_path else None
-
-        # Clear legacy key
-        self.program["windows_path"] = None
 
         pre_args = self.entry_pre_script_args.get_text()
         post_args = self.entry_post_script_args.get_text()
