@@ -16,7 +16,6 @@
 #
 
 import os
-import signal as signal_module
 
 
 class Proc:
@@ -86,7 +85,7 @@ class ProcUtils:
     @staticmethod
     def get_by_env(env):
         _procs = ProcUtils.get_procs()
-        return [proc for proc in _procs if env in proc.get_env()]
+        return [proc for proc in _procs if env in proc.get_env().split("\0")]
 
     @staticmethod
     def get_by_cwd(cwd):
@@ -101,11 +100,3 @@ class ProcUtils:
     @staticmethod
     def get_by_pid(pid):
         return Proc(pid)
-
-    @staticmethod
-    def kill_by_name(name: str, signal: int = signal_module.SIGTERM) -> None:
-        """Send a signal to every process whose /proc name contains name."""
-        if not name:
-            return
-        for proc in ProcUtils.get_by_name(name):
-            proc.kill(signal)

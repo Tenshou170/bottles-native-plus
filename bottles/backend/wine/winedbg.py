@@ -1,8 +1,10 @@
+import ntpath
 import re
 import time
 from typing import Optional
 
 from bottles.backend.logger import Logger
+from bottles.backend.utils.manager import ManagerUtils
 from bottles.backend.wine.wineprogram import WineProgram
 from bottles.backend.wine.wineserver import WineServer
 from bottles.backend.wine.wineboot import WineBoot
@@ -114,7 +116,22 @@ class WineDbg(WineProgram):
             )
             res = self.launch(args=args, communicate=True, action_name="kill_process")
             if res.has_data and "error 5" in res.data and name:
-                ProcUtils.kill_by_name(name[:15])
+                prefix = str(ManagerUtils.get_wine_prefix_path(self.config))
+                process_name = ntpath.basename(name).casefold()[:15]
+                processes = [
+                    proc
+                    for proc in ProcUtils.get_by_env(f"WINEPREFIX={prefix}")
+                    if proc.get_name().casefold() == process_name
+                ]
+                if not processes:
+                    logging.warning(
+                        f"Could not find bottle-scoped process {process_name!r}; "
+                        "refusing a host-wide process kill."
+                    )
+                    return
+
+                for proc in processes:
+                    proc.kill()
                 return
             wineboot.kill()
 
