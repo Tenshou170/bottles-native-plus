@@ -139,7 +139,7 @@ def guard_sandbox_launch(parent, config, exec_path, on_launch):
     """
     resolved_path = handoff.resolve_portal_path(exec_path)
     if not config.Parameters.sandbox or not WineExecutor.is_unreachable_in_sandbox(
-        exec_path
+        exec_path, config
     ):
         on_launch(None, resolved_path)
         return

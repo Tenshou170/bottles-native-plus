@@ -9,6 +9,11 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 BUILD_DIR="${PROJECT_DIR}/build"
 PREFIX="${PREFIX:-/usr}"
 
+# Prefer the project's local build tools when a development venv exists.
+if [ -d "${PROJECT_DIR}/venv/bin" ]; then
+    export PATH="${PROJECT_DIR}/venv/bin:${PATH}"
+fi
+
 echo "==> Configuring Bottles Native+"
 echo "    Project : ${PROJECT_DIR}"
 echo "    Build   : ${BUILD_DIR}"
@@ -24,6 +29,10 @@ ninja -C "${BUILD_DIR}"
 echo ""
 echo "==> Build complete."
 echo "    To install:  sudo ninja -C '${BUILD_DIR}' install"
-echo "    To run directly from the build tree, set:"
-echo "      export XDG_DATA_DIRS='${BUILD_DIR}/data:\$XDG_DATA_DIRS'"
-echo "      python3 '${PROJECT_DIR}/bottles/__init__.py'"
+echo "    To run without a system install, use a staged prefix:"
+echo "      meson setup build-dev --prefix='${PROJECT_DIR}/build-dev/root'"
+echo "      ninja -C build-dev install"
+echo "      PATH='${PROJECT_DIR}/build-dev/root/bin:\$PATH' \\"
+echo "      XDG_DATA_DIRS='${PROJECT_DIR}/build-dev/root/share:\$XDG_DATA_DIRS' \\"
+echo "      GSETTINGS_SCHEMA_DIR='${PROJECT_DIR}/build-dev/root/share/glib-2.0/schemas' \\"
+echo "      bottles"

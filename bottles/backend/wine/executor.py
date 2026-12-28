@@ -208,14 +208,54 @@ class WineExecutor:
                 self.environment["WINEDLLOVERRIDES"] = ";".join(env_dll_overrides)
 
     @staticmethod
-    def is_unreachable_in_sandbox(path: Optional[str]) -> bool:
-        """Return True if *path* is an XDG document portal path
-        (/run/user/<uid>/doc/<id>/...) that lives outside the bottle and
-        therefore cannot be reached inside the dedicated bwrap sandbox.
-        The frontend uses this to warn the user before launching."""
+    def is_unreachable_in_sandbox(path: Optional[str], config=None) -> bool:
+        """Return True if *path* is outside the dedicated bwrap sandbox.
+
+        Document portal paths are always treated as unreachable so the user
+        can choose whether to copy them into the bottle. When *config* is
+        given, native host paths outside the bottle and its shared paths are
+        detected too. The frontend uses this to warn before launching.
+        """
         if not path:
             return False
-        return "/run/user/" in path and "/doc/" in path
+        if "/run/user/" in path and "/doc/" in path:
+            return True
+        if config is None or not os.path.isabs(path) or not os.path.exists(path):
+            return False
+
+        real_path = os.path.realpath(path)
+        sandbox = getattr(config, "Sandbox", None)
+        shared_roots = [
+            ManagerUtils.get_bottle_path(config),
+            getattr(config, "WorkingDir", ""),
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/bin",
+            "/sbin",
+            "/nix/store",
+            "/nix/var/nix/profiles",
+            "/run/current-system",
+            "/run/booted-system",
+            "/run/wrappers",
+            "/etc/profiles/per-user",
+            "/etc/static",
+            *(getattr(sandbox, "share_paths_ro", None) or []),
+            *(getattr(sandbox, "share_paths_rw", None) or []),
+        ]
+        if getattr(sandbox, "share_user", False):
+            shared_roots.append(os.path.expanduser("~"))
+
+        for root in shared_roots:
+            if not root or not os.path.isabs(root):
+                continue
+            try:
+                root_real = os.path.realpath(root)
+                if os.path.commonpath((real_path, root_real)) == root_real:
+                    return False
+            except (OSError, ValueError):
+                continue
+        return True
 
     @staticmethod
     def is_success_exit_code(returncode: Optional[int], codes: Collection[int]) -> bool:
