@@ -2,8 +2,8 @@
 # Contributor/Modifications: Tenshou Kurosaki <https://github.com/Tenshou170/bottles-native-plus>
 
 pkgname=bottles-native-plus
-pkgver=67.12
-pkgrel=2
+pkgver=67.13
+pkgrel=1
 pkgdesc='Easily manage Wine and Proton prefixes (native fork without Flatpak)'
 arch=(any)
 url="https://github.com/Tenshou170/bottles-native-plus"

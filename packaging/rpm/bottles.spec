@@ -1,5 +1,5 @@
 Name:       bottles-native-plus
-Version:    67.12
+Version:    67.13
 Release:    1
 Summary:    Run Windows in a Bottle (native fork, no Flatpak)
 Provides:   bottles = %{version}-%{release}
@@ -140,6 +140,12 @@ desktop-file-validate %buildroot%_datadir/applications/*.desktop
 
 
 %changelog
+* Mon Dec 28 2026 Tenshou Kurosaki <tenshou170@gmail.com> - 67.13-1
+- Sync with upstream 67.13
+- Keep the native bwrap sandbox and drop reintroduced Flatpak code
+- Add launch choice for programs opened from the file manager
+- Retry downloads and repository requests after temporary server errors
+- Allow removing fonts and both Visual C++ architectures
 * Mon Dec 14 2026 Tenshou Kurosaki <tenshou170@gmail.com> - 67.12-1
 - Sync with upstream 67.12
 - Rename package to bottles-native-plus

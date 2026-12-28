@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from gi.repository import Gio
 
 from typing import Any
@@ -94,7 +95,8 @@ def test_autostart_launches_each_enabled_program_by_id(monkeypatch):
     ]
 
 
-def test_run_program_selects_exact_program_id(monkeypatch):
+@pytest.mark.parametrize("sandbox_override", [None, "off"])
+def test_run_program_selects_exact_program_id(monkeypatch, sandbox_override):
     config = BottleConfig(Name="Services")
     FakeManager.configs = {"Services": config}
     launches = []
@@ -102,7 +104,9 @@ def test_run_program_selects_exact_program_id(monkeypatch):
     monkeypatch.setattr(
         cli_module.WineExecutor,
         "run_program",
-        lambda bottle, program: launches.append((bottle, program)),
+        lambda bottle, program, sandbox_override: launches.append(
+            (bottle, program, sandbox_override)
+        ),
     )
 
     command = object.__new__(cli_module.CLI)
@@ -112,6 +116,7 @@ def test_run_program_selects_exact_program_id(monkeypatch):
         program=None,
         program_id="second",
         executable=None,
+        sandbox_override=sandbox_override,
         keep_args=True,
         args=[],
     )
@@ -120,3 +125,4 @@ def test_run_program_selects_exact_program_id(monkeypatch):
     assert launches[0][0] is config
     assert launches[0][1]["id"] == "second"
     assert launches[0][1]["path"] == "/second.exe"
+    assert launches[0][2] == sandbox_override

@@ -273,6 +273,13 @@ class CLI:
             help="Replace current program arguments, instead of append",
         )
         run_parser.add_argument(
+            "--no-sandbox",
+            action="store_const",
+            const="off",
+            dest="sandbox_override",
+            help="Run without the dedicated sandbox",
+        )
+        run_parser.add_argument(
             "args",
             nargs="*",
             action="extend",
@@ -1218,7 +1225,11 @@ class CLI:
             program.get("gamescope")
             program.get("virtual_desktop")
 
-            WineExecutor.run_program(bottle, program | {"arguments": _args})
+            WineExecutor.run_program(
+                bottle,
+                program | {"arguments": _args},
+                sandbox_override=self.args.sandbox_override,
+            )
 
         elif _executable:
             _executable = _executable.replace("file://", "")
@@ -1231,6 +1242,7 @@ class CLI:
                 bottle,
                 exec_path=_executable,
                 args=_args,
+                sandbox_override=self.args.sandbox_override,
             ).run_cli()
         else:
             sys.stderr.write(
